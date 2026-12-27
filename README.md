@@ -39,7 +39,7 @@ python -m unittest discover -s packages/scoring -v
 python packages/scoring/scoring.py
 python -m pip install -r apps/api/requirements.txt ruff mypy
 ruff check apps/api packages/scoring
-mypy apps/api/main.py packages/scoring --ignore-missing-imports
+mypy apps/api/main.py packages/scoring --ignore-missing-imports --explicit-package-bases
 cd apps/web
 npm ci
 npm run build

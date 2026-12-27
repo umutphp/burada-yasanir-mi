@@ -158,10 +158,13 @@ async def analyze(data: RequestData) -> dict:
     if folder and (folder / "dates.json").is_file():
         dates = json.loads((folder / "dates.json").read_text())
     rows = await live(folder, data) if folder else [{}, {}]
-    reports, trips = [], []
+    reports: list[dict] = []
+    trips: list[tuple] = []
+    trip: tuple
+    values: dict
     for h, row in zip(data.homes, rows):
         if h.sample:
-            values = HOMES[h.sample]
+            values = dict(HOMES[h.sample])
             trip = DEMO_TRIPS[h.sample]
         else:
             values = {k: (row.get(k) or {}).get("minutes") for k in METRICS}

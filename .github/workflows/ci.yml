@@ -15,7 +15,7 @@ jobs:
           python-version: '3.12'
       - run: pip install -r apps/api/requirements.txt ruff mypy httpx playwright
       - run: ruff check apps/api packages/scoring
-      - run: mypy apps/api/main.py packages/scoring --ignore-missing-imports
+      - run: mypy apps/api/main.py packages/scoring --ignore-missing-imports --explicit-package-bases
       - run: python -m unittest discover -s packages/scoring -v
       - run: python -m unittest discover -s apps/ingestion
       - run: python -m unittest discover -s packages/geo
