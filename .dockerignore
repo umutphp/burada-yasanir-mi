@@ -1,0 +1,8 @@
+*
+!apps/
+!apps/api/
+!apps/api/main.py
+!apps/api/requirements.txt
+!packages/
+!packages/scoring/
+!packages/scoring/scoring.py

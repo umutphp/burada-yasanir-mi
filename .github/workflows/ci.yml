@@ -1,0 +1,28 @@
+name: Pilot CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      POSTGRES_PASSWORD: ephemeral-test-db
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r apps/api/requirements.txt ruff mypy
+      - run: ruff check apps/api packages/scoring
+      - run: mypy apps/api/main.py packages/scoring --ignore-missing-imports
+      - run: python -m unittest discover -s packages/scoring -v
+      - run: docker compose config -q
+      - run: docker compose up -d --build
+      - name: Verify services and migration
+        run: |
+          curl --retry 30 --retry-delay 2 --retry-all-errors -fsS http://localhost:8000/health
+          curl --retry 30 --retry-delay 2 --retry-all-errors -fsS http://localhost:3000/demo.html -o /dev/null
+          docker compose exec -T db psql -U postgres -d bym -c "SELECT PostGIS_Version(), count(*) FROM ingestion.source_versions"
+      - if: always()
+        run: docker compose down -v
