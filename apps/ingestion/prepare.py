@@ -1,5 +1,7 @@
 """Build a bounded Istanbul release inside the Compose data volume."""
 import argparse
+import os
+from subprocess import CalledProcessError
 import fcntl
 import json
 from pathlib import Path
@@ -23,7 +25,7 @@ SOURCES = {
 def fetch(url, dest):
     print("Downloading", dest.name, flush=True)
     run(["curl", "--fail", "--silent", "--show-error", "--location",
-         "--proto", "=https", "--retry", "3", "--connect-timeout", "30",
+         "--proto", "=https", "--retry", "1", "--connect-timeout", "15",
          "--max-time", "900", "--output", str(dest), url], check=True)
     with dest.open("rb") as stream:
         prefix = stream.read(512).lstrip()
@@ -32,6 +34,8 @@ def fetch(url, dest):
 
 
 def import_rail(stage):
+    if (stage / "osm-only").exists():
+        return
     import psycopg
     with psycopg.connect(prepare_threshold=None) as db:
         rail.ingest(db, (stage / "rail.json").read_bytes(), None)
@@ -45,17 +49,34 @@ def smoke(stage):
 
 
 def build(stage):
-    for name, url in SOURCES.items():
-        fetch(url, stage / name)
+    mode = os.environ.get("IBB_MODE", "auto")
+    if mode not in ("auto", "required", "off"):
+        raise ValueError("IBB_MODE must be auto, required or off")
+    fetch(SOURCES["istanbul.osm.pbf"], stage / "istanbul.osm.pbf")
+    combined = mode != "off"
+    if combined:
+        try:
+            for name, url in list(SOURCES.items())[1:]:
+                fetch(url, stage / name)
+        except (CalledProcessError, ValueError):
+            if mode == "required":
+                raise
+            combined = False
+            print("İBB erişilemedi. Yalnız OpenStreetMap verisi kullanılacak.")
     print("Extracting pilot area")
     pbf = stage / "pilot.osm.pbf"
     run(["osmium", "extract", "-s", "complete_ways", "-b", "28.95,40.93,29.10,41.09",
          stage / "istanbul.osm.pbf", "-o", pbf], check=True)
     (stage / "osm.sha256").write_text(releases.digest(pbf))
     run(["python", "apps/ingestion/addresses.py", pbf, stage / "addresses.json"], check=True)
-    run(["python", "apps/ingestion/places.py", pbf, stage / "bus.json",
-         stage / "parks.json", stage / "places.json"], check=True)
-    run(["sh", "apps/ingestion/noise.sh", stage / "night.geojson", stage / "noise.json"], check=True)
+    if combined:
+        run(["python", "apps/ingestion/places.py", pbf, stage / "bus.json",
+             stage / "parks.json", stage / "places.json"], check=True)
+        run(["sh", "apps/ingestion/noise.sh", stage / "night.geojson", stage / "noise.json"], check=True)
+    else:
+        from apps.ingestion.places import build as osm_places
+        (stage / "osm-only").write_text(releases.digest(pbf))
+        (stage / "places.json").write_text(json.dumps(osm_places(str(pbf))))
     print("Building pedestrian graph")
     run(["sh", "infra/valhalla/build.sh", pbf, stage / "graph"], check=True)
     smoke(stage)
@@ -69,6 +90,8 @@ def prepare(root, refresh=False):
         fcntl.flock(lock, fcntl.LOCK_EX)
         if active.exists() and not refresh:
             folder = active.resolve(strict=True)
+            if os.environ.get("IBB_MODE") == "required" and (folder / "osm-only").exists():
+                raise ValueError("IBB required. Run prepare --refresh")
             if releases.inspect_bundle(folder) != json.loads((folder / "manifest.json").read_text()):
                 raise ValueError("Corrupt release. Run prepare --refresh")
             smoke(folder)
@@ -78,6 +101,8 @@ def prepare(root, refresh=False):
         with tempfile.TemporaryDirectory(dir=root) as work:
             stage = Path(work)
             build(stage)
+            if active.exists() and not (active / "osm-only").exists() and (stage / "osm-only").exists():
+                raise ValueError("Keeping previous combined release")
             print("Published release", releases.publish(releases_dir, stage))
 
 

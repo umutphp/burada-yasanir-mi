@@ -31,6 +31,11 @@ def point(x, y):
         raise ValueError("İstanbul koordinatı bekleniyor")
 
 
+def source_files(folder):
+    common = ["addresses.json", "places.json"]
+    return common + (["osm-only"] if (folder / "osm-only").exists() else ["noise.json", "rail.json"])
+
+
 def inspect_bundle(folder):
     graph = folder / "graph"
     version = (graph / "READY").read_text().strip()
@@ -40,13 +45,22 @@ def inspect_bundle(folder):
     tiles = sorted((graph / "tiles").rglob("*.gph"))
     if not tiles or any(not p.stat().st_size for p in tiles):
         raise ValueError("Eksik graf")
-    files = [folder / name for name in ("addresses.json", "places.json", "noise.json", "rail.json")]
-    addresses, places, noise, rail = [json.loads(p.read_bytes()) for p in files]
-    if not addresses["rows"] or not addresses["streets"] or not rail["features"]:
+    files = [folder / name for name in source_files(folder)]
+    addresses, places = [json.loads(p.read_bytes()) for p in files[:2]]
+    osm_only = (folder / "osm-only").exists()
+    if osm_only:
+        if (folder / "osm-only").read_text().strip() != version:
+            raise ValueError("OSM source mismatch")
+        noise = {"features": []}
+    else:
+        noise, rail = [json.loads(p.read_bytes()) for p in files[2:]]
+        if not rail["features"]:
+            raise ValueError("Boş raylı sistem kaynağı")
+    if not addresses["rows"] or not addresses["streets"]:
         raise ValueError("Boş kaynak")
     for _, x, y in addresses["rows"]:
         point(x, y)
-    if set(places) != {"rail", "bus", "park", "grocery", "pharmacy"} or not all(places.values()):
+    if set(places) != {"rail", "bus", "park", "grocery", "pharmacy"} or any(not v for k, v in places.items() if not (osm_only and k == "park")):
         raise ValueError("Eksik hedef")
     for rows in places.values():
         for row in rows:
@@ -56,7 +70,7 @@ def inspect_bundle(folder):
     lines = [f["geometry"]["coordinates"] for f in noise["features"]
              if (f.get("geometry") or {}).get("type") == "LineString"
              and f["properties"].get("ISOVALUE") in (50, 55, 60, 65, 70, 75)]
-    if not lines or any(len(line) < 2 for line in lines):
+    if (not osm_only and not lines) or any(len(line) < 2 for line in lines):
         raise ValueError("Geçersiz gürültü katmanı")
     for line in lines:
         for coords in line:
@@ -90,7 +104,7 @@ def publish(root, source):
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         folder = Path(tmp) / "bundle"
         folder.mkdir()
-        for name in ("addresses.json", "places.json", "noise.json", "rail.json", "osm.sha256"):
+        for name in [*source_files(source), "osm.sha256"]:
             shutil.copyfile(source / name, folder / name)
         if (source / "dates.json").is_file():
             shutil.copyfile(source / "dates.json", folder / "dates.json")

@@ -152,7 +152,7 @@ function render(d){
    const v=r.values[k],route=r.routes[k],missing=v==null;
    partial ||= missing;
    const val=missing?'Ölçüm yok':(Array.isArray(v)?v.map(num).join('–'):num(v))+' '+unit(k);
-   const source=!live()?'Sentetik örnek · tarih yok':k==='noise'?'İBB · 2024':(k==='bus'||k==='park'?'İBB + OSM':'OSM')+' · '+(d.dates[k]||'tarih sağlanmadı');
+   const source=!live()?'Sentetik örnek · tarih yok':k==='noise'?(d.osm_only?'İBB verisi yok':'İBB · 2024'):(!d.osm_only&&(k==='bus'||k==='park')?'İBB + OSM':'OSM')+' · '+(d.dates[k]||'tarih sağlanmadı');
    const reason=missing?(k==='noise'?'Adres için doğrulanmış alan verisi yok.':k in r.routes?'Ulaşılabilir rota doğrulanamadı.':'Kaynak eksik veya süre doldu.'):live()?'Pilot rotası, saha kontrolü bekliyor.':'Örnek kalite varsayımı.';
    return `<details class="measure"><summary>${names[k]} · ${val}</summary>${safe(route?.label||'')}<p>${safe(source)}</p><p>Kalite ${num(r.quality[k]||0)} · ${reason}</p>Genel katkı ${r.general.parts[k].map(num).join('–')}${people.map((p,j)=>'<br>'+safe($('nick'+j).value)+' katkısı '+p.parts[k].map(num).join('–')).join('')}</details>`
   }).join('');
@@ -163,7 +163,7 @@ function render(d){
   <p>Genel · ${range(r.general)}</p>${people.map((p,j)=>'<p>'+safe($('nick'+j).value)+' · '+range(p)+'</p>').join('')}
   ${rules}${r.trip?'<p>Gidiş / dönüş · '+r.trip.map(v=>v==null?'?':num(v)).join(' / ')+' dk</p>':''}${detail}</article>`
  }).join('');
- $('report').innerHTML=`<div class="verdict"><h2>${safe(d.decision)}</h2>${partial?'Eksik ölçümler puan aralığını genişletir. ':''}Kesit ${safe(d.snapshot)} · Model ${d.model}</div>
+ $('report').innerHTML=`<div class="verdict"><h2>${safe(d.decision)}</h2>${partial?'Eksik ölçümler puan aralığını genişletir. ':''}${live()?(d.osm_only?'Yalnız OpenStreetMap':'İBB + OpenStreetMap')+' · ':''}Kesit ${safe(d.snapshot)} · Model ${d.model}</div>
  <div class="grid scores">${cards}</div><div class="card"><h2>Aylık fark · B − A</h2>
  ${Object.entries(c.diffs).map(([k,v])=>(k==='rent'?'Kira':'Aidat')+' '+money(v)).join(' · ')}
  <p>${c.total==null?'Toplam için iki evin de kira ve aidatını gir.':'Toplam fark '+money(c.total)}</p>

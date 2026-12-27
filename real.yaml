@@ -10,6 +10,7 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
+      IBB_MODE: ${IBB_MODE:-auto}
       PGHOST: db
       PGUSER: postgres
       PGDATABASE: bym
