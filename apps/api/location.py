@@ -98,3 +98,21 @@ def access(body: Origin, response: Response) -> dict:
             for k, v in json.loads(path.read_text()).items()
         },
     )
+
+
+@router.get("/v1/night-contours")
+def contours() -> dict:
+    path = Path(os.getenv("PILOT_DATA", "data")) / "noise.json"
+    if not path.is_file():
+        raise HTTPException(503, "Gürültü katmanı hazırlanmadı")
+    features = json.loads(path.read_text())["features"]
+    return {
+        "period": 2024,
+        "address_band": None,
+        "lines": [
+            [f["properties"]["ISOVALUE"], f["geometry"]["coordinates"]]
+            for f in features
+            if f.get("geometry") and f["geometry"]["type"] == "LineString"
+            and f["properties"].get("ISOVALUE") in (50, 55, 60, 65, 70, 75)
+        ],
+    }

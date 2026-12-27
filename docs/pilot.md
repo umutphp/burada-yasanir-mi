@@ -12,3 +12,10 @@ Google Maps için HTTPS q veya query koordinatı, açık /maps/@ merkezi ve !3d/
     python apps/ingestion/places.py data/Istanbul.osm.pbf data/bus.json data/parks.json data/places.json
 
 Bu pilot bellekte arama yapar. GiST ve sürümlü tesis tablosuna geçiş bekliyor. İstasyon kapsamı M4 Kadıköy'ün dört OSM girişidir. Park sınırına yakın kapılar yalnız adaydır. OSM düğüm taraması bina poligonlarındaki işletmeleri kaçırabilir. Erişim sonuçlarını puanlamaya katmayın.
+
+## Gece gürültüsü
+[İBB 5 dB Lgece](https://data.ibb.gov.tr/dataset/ibb-birlestirilmis-gurultu-haritalari/resource/b513e4c8-c90c-4e23-99a7-5973a610be6f) GeoJSON dosyasını indirin. GDAL ile Compose öncesi çalıştırın.
+
+    sh apps/ingestion/noise.sh data/night.geojson data/noise.json
+
+2024 haritasında 8643 EPSG:3857 çizgi bulunuyor. Dönüşüm yalnız pilot çevresini kırpar. ISOVALUE çizgi seviyesidir. Nokta ölçümü ve adres bazlı aralık üretilmez. Doğrulanmış yüzey gelene kadar noise alanı bilinmiyor kalır. Üretimde alan sorgusu beklemededir.

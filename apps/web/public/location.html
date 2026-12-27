@@ -8,7 +8,9 @@ button,input{padding:10px;border:1px solid #809d91;border-radius:9px;background:
 <p>Kadıköy ve Üsküdar örnek alanları · Adres ve sokak sonuçları yaklaşıktır. İşareti haritada veya koordinatlarla düzelt.</p>
 <form id="form"><input id="q" aria-label="Adres" placeholder="Adres veya Google Maps URL" maxlength="240" required><button>Ara</button></form>
 <div id="list"></div>
-<canvas width="900" height="500" id="map" aria-label="Sokak krokisi"></canvas>
+<details id="noise"><summary>Gece gürültüsü · 2024 İBB</summary>
+<p>Çizgiler aynı gürültü düzeyindeki noktaları birleştirir. Adresin değeri bilinmiyor. Çizgi olmayan yerler sessiz kabul edilmez.</p>
+<div id="legend"></div></details><canvas width="900" height="500" id="map" aria-label="Sokak krokisi"></canvas>
 <div><button id="plus">Yaklaş +</button><button id="minus">Uzaklaş −</button> <small>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></small></div>
 <input type="number" step="any" id="lat" aria-label="Enlem" value="40.99"><input type="number" step="any" id="lon" aria-label="Boylam" value="29.025">
 <p aria-live="polite" id="msg"></p><button id="ok">Girişi onayla</button><div id="report"></div>
@@ -48,4 +50,32 @@ for(let a of results){let b=document.createElement('button');b.textContent=a.lab
 el('ok').onclick=()=>{el('msg').textContent='Giriş onaylandı.';window.analyze?.(point(),++seq)}
 update()
 fetch('/v1/streets').then(r=>r.json()).then(s=>{streets=s;draw()}).catch(()=>el('list').textContent='Kroki yüklenemedi.')
-</script><script src="/maps.js"></script><script src="/access.js"></script><p>Kaynaklar · <a href="https://data.ibb.gov.tr/license">İBB Açık Veri</a> ve OSM. Kapsam sınırlıdır. Kapılar sahada doğrulanmadı.</p></html>
+</script><script src="/maps.js"></script><script src="/access.js"></script><p>Kaynaklar · <a href="https://data.ibb.gov.tr/license">İBB Açık Veri</a> ve OSM. Kapsam sınırlıdır. Kapılar sahada doğrulanmadı.</p><script>
+const baseOverlay=window.overlay
+const palette={50:'#1f776e',55:'#3e5d9e',60:'#7953ac',65:'#b67800',70:'#bd4611',75:'#8d1444'}
+let contours=null
+window.overlay=()=>{
+ if(el('noise').open)for(const [v,path] of contours||[])line(path,palette[v],2)
+ baseOverlay()
+}
+el('noise').ontoggle=async()=>{
+ if(el('noise').open&&!contours){
+  el('legend').textContent='Katman yükleniyor…'
+  try{
+   const r=await fetch('/v1/night-contours')
+   if(!r.ok)throw Error()
+   const data=await r.json()
+   if(!data.lines.length)throw Error()
+   contours=data.lines
+   el('legend').replaceChildren()
+   for(const [v,color] of Object.entries(palette)){
+    const tag=document.createElement('span')
+    tag.style.color=color
+    tag.textContent=' ━ '+v+' dB(A) '
+    el('legend').append(tag)
+   }
+  }catch{el('legend').textContent='Katman kullanılamıyor.'}
+ }
+ draw()
+}
+</script></html>
