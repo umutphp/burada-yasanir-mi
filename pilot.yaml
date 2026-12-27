@@ -1,0 +1,31 @@
+services:
+  api:
+    environment:
+      GRAPH: /graph
+      PGHOST: db
+      PGUSER: postgres
+      PGDATABASE: bym
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./data/istanbul-v1:/graph:ro
+  web:
+    environment:
+      API_ORIGIN: http://api:8000
+  import-rail:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    working_dir: /work
+    volumes:
+      - ./packages/database:/work/packages/database:ro
+      - ./apps/ingestion:/work/apps/ingestion:ro
+      - ./data/rail.json:/work/rail.json:ro
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGDATABASE: bym
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    command: ["python","apps/ingestion/rail.py","rail.json","2026-11-06"]
