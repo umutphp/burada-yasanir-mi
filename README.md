@@ -39,3 +39,18 @@ Use Node 24. The [OpenAPI contract](docs/BYM-OpenAPI.yaml) describes planned end
 - [Scoring model](docs/Puanlama-Motoru.md) · [Competition](docs/Burada-Yasanir-Mi-Rakip-Analizi.md)
 - [İBB inventory](docs/IBB-Veri-Envanteri.md) · [Feasibility](docs/IBB-Teknik-Fizibilite.md) · [OSM pilot](docs/OSM-Istanbul-Pilot.md)
 - [Contributor instructions](AGENTS.md)
+
+## Kadıköy walking pilot (#9)
+
+This test uses two fixed public map points and OSM subway entrance 2445328007. The PostGIS check requires an existing M4 station within 150 m of the entrance. This does not verify physical accessibility. No housing recommendation is generated.
+
+On Linux, prepare the graph following [graph setup](infra/valhalla/README.md), set .env as above, then run:
+
+```sh
+curl -fL https://data.ibb.gov.tr/dataset/rayli-sistem-istasyon-noktalari-verisi/resource/3dc8203f-3613-48a8-85e9-24fffb7821ad/geojson_download -o data/rail.json
+docker compose -f compose.yaml -f pilot.yaml up -d --build
+docker compose -f compose.yaml -f pilot.yaml logs import-rail
+curl -f http://localhost:8000/pilot
+```
+
+Check that the source data date matches pilot.yaml before importing. Visit http://localhost:3000/pilot after import completes. The map draws route lines without external basemap requests. Missing routes stay unknown. This local override uses the Compose DB owner and must not be exposed publicly.

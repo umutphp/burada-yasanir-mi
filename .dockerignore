@@ -6,3 +6,5 @@
 !packages/
 !packages/scoring/
 !packages/scoring/scoring.py
+!packages/geo/
+!packages/geo/walk.py
