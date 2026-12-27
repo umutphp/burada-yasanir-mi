@@ -1,5 +1,8 @@
 name: Pilot CI
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -35,7 +38,7 @@ jobs:
       - if: always()
         run: docker compose down -v
   real-data:
-    if: github.event_name == 'push' && github.ref_name == 'compose-istanbul'
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'compose-istanbul'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
