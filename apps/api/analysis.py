@@ -7,7 +7,7 @@ from time import monotonic
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field, model_validator
 
 from apps.api.location import Origin, best
@@ -184,4 +184,7 @@ async def analyze(data: RequestData) -> dict:
 
 @router.get("/", include_in_schema=False)
 def compare():
-    return FileResponse(Path(__file__).with_name("compare.html"))
+    page = Path(__file__).with_name("compare.html").read_text()
+    if current():
+        page = page.replace('value="live"', 'value="live" selected', 1)
+    return HTMLResponse(page)

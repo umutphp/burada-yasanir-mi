@@ -23,6 +23,7 @@ jobs:
       - run: python -m unittest apps.api.test_location apps.api.test_noise apps.api.test_releases apps.api.test_analysis
       - run: node apps/web/maps.test.cjs
       - run: docker compose config -q
+      - run: docker compose -f compose.yaml -f real.yaml config -q
       - run: docker compose up -d --build
       - name: Verify services and migration
         run: |
@@ -33,3 +34,16 @@ jobs:
       - run: python tests/benchmark.py
       - if: always()
         run: docker compose down -v
+  real-data:
+    if: github.event_name == 'push' && github.ref_name == 'compose-istanbul'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      POSTGRES_PASSWORD: ephemeral-test-db
+      COMPOSE_FILE: compose.yaml:real.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build --wait api
+      - run: python tests/real.py
+      - if: always()
+        run: docker compose logs --tail=40 prepare && docker compose down -v

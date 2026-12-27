@@ -22,7 +22,7 @@ button,summary{cursor:pointer;font-weight:650}button:hover{background:#e4f4ea}bu
 <p class="note">Girdilerin bu sunucuda işlenir. Harici harita veya analiz servisine gönderilmez. Yalnızca kaydettiğin konumlar bu tarayıcıda kalır.</p>
 <form id="app" autocomplete="off">
 <label>Veri kaynağı<select id="mode"><option value="demo">Demo · Üç örnek ev</option><option value="live">Yerel İstanbul kesiti · Kadıköy ve Üsküdar</option></select></label>
-<div class="grid" id="homes"></div>
+<button id="examplePair" type="button" hidden>Kadıköy’de iki noktayı yükle</button><div class="grid" id="homes"></div>
 <details><summary id="savedTitle">Favoriler</summary><div id="saved"></div><button type="button" id="clear">Tümünü temizle</button></details>
 <details open><summary>Hane ve öncelikler</summary><div class="grid" id="members"></div><button type="button" id="toggle">İkinci kişiyi ekle</button></details>
 <details><summary>Ortak yürüyüş rutini</summary><p id="routine">Örnek hedef · A için 14 + 16, B için 8 + 10 dakika. C için rota eksik.</p>
@@ -58,7 +58,7 @@ ${keys.map(k=>`<div class="line"><span>${names[k]}</span><select aria-label="${n
 $('target').innerHTML=coords(2);
 function visible(id,on){$(id).hidden=!on;$(id).querySelectorAll('input,select').forEach(el=>el.disabled=!on)}
 function mode(){
- visible('target',live());$('routine').hidden=live();
+ $('examplePair').hidden=!live();visible('target',live());$('routine').hidden=live();
  $('badge').textContent=live()?'Pilot · Yerel veriler':'Demo · Örnek veriler';
  $('intro').textContent=live()?'Listeden seç veya iki bina girişinin koordinatlarını gir. Noktaları kontrol ettikten sonra karşılaştır.':'Örnek evleri seç, önceliklerini değiştir ve farkı gör. Tüm değerler kurgusal.';
  for(let i=0;i<2;i++){visible('place'+i,live());visible('example'+i,!live())}
@@ -172,5 +172,9 @@ function render(d){
  $('retry').hidden=!partial
 }
 form.onsubmit=e=>{e.preventDefault();run().then(()=>$('report').scrollIntoView())};
-$('retry').onclick=run;visible('member1',false);mode();showSaved();run()
+$('retry').onclick=run;visible('member1',false);mode();showSaved();if(!live())run();
+$('examplePair').onclick=()=>{
+ [40.989,40.995].forEach((lat,i)=>{$('q'+i).value='';setPoint(i,{lat,lon:[29.028,29.026][i]})});
+ notify('İki örnek sokak noktası yüklendi. Koordinatları kontrol edip evleri karşılaştır.');
+}
 </script></html>

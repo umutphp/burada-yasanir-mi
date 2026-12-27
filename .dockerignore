@@ -12,3 +12,12 @@
 !apps/api/releases.py
 !apps/api/analysis.py
 !apps/api/compare.html
+!apps/ingestion/
+!apps/ingestion/*.py
+!apps/ingestion/requirements.txt
+!apps/ingestion/noise.sh
+!packages/database/
+!packages/database/002_rail.sql
+!infra/
+!infra/valhalla/
+!infra/valhalla/build.sh
