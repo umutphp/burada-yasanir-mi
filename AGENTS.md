@@ -1,6 +1,6 @@
 # Working on a GitHub issue
 
-Read the issue, linked epic and dependencies. Identify the relevant P0 acceptance criteria in docs/Burada-Yasanir-Mi-PRD.md. Use an issue-specific branch and link the PR. Keep UI copy Turkish. Update docs and tests with behavior changes.
+Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for local setup, data coverage and current pilot checks. Then read the issue, linked epic and dependencies. Identify the relevant P0 acceptance criteria in docs/Burada-Yasanir-Mi-PRD.md. Use an issue-specific branch and link the PR. Keep UI copy Turkish. Update docs and tests with behavior changes.
 
 Run the checks in README for changed components. Record skipped checks and reasons. Use synthetic test inputs and keep credentials, real addresses, routines and raw extracts out of logs and commits.
 
