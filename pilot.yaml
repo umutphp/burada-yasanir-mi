@@ -2,12 +2,14 @@ services:
   api:
     environment:
       GRAPH: /graph
+      PILOT_DATA: /samples
       PGHOST: db
       PGUSER: postgres
       PGDATABASE: bym
       PGPASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - ./data/istanbul-v1:/graph:ro
+      - ./data/addresses.json:/samples/addresses.json:ro
   web:
     environment:
       API_ORIGIN: http://api:8000

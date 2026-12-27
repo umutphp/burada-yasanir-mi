@@ -8,3 +8,4 @@
 !packages/scoring/scoring.py
 !packages/geo/
 !packages/geo/walk.py
+!apps/api/location.py
