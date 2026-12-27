@@ -2,9 +2,26 @@ from apps.api.releases import current
 import json
 from apps.api.location import router
 from fastapi import FastAPI
+from apps.api.analysis import router as analysis_router
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 app = FastAPI(title="Burada Yaşanır mı?")
 app.include_router(router)
+app.include_router(analysis_router)
+
+
+@app.middleware("http")
+async def privacy(request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(request, exc):
+    return JSONResponse({"detail": "Girdileri ve pilot sınırlarını kontrol edin."}, status_code=422)
 
 
 @app.get("/health")

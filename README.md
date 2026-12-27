@@ -1,6 +1,21 @@
 # Burada Yaşanır mı?
 
-Compare two Istanbul homes using walking access, outdoor night noise and household preferences. The current web app runs a Turkish demo with synthetic observations. The Python model is tested independently. Real routing starts with [issue #9](https://github.com/umutphp/burada-yasanir-mi/issues/9).
+## Yerelde hızlı deneme
+
+Python 3.12 ile depo kökünde çalıştırın. Örnek mod PostGIS, Docker veya İstanbul verisi gerektirmez.
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install 'fastapi>=0.115,<1' 'uvicorn>=0.34,<1'
+python -m uvicorn apps.api.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+[Karşılaştırmayı açın](http://127.0.0.1:8000/). Demo verileri kurgusaldır. Metro sınırını 10 dk yapın, sonra kaldırıp park sınırını 10 dk yapın. Öneri A’dan B’ye döner. İki aidata sıfır, kiralara 10000 ve 11300 girildiğinde beş ziyarette aylık 260 dk ve 300 TL/saat görünür. Kayıt düğmesi sadece konumu saklar. Favorileri aynı tarayıcı ve origin üzerinden açın.
+
+Gerçek ölçümler için aşağıdaki sürümlü kurulumu kullanın. API aynı kesitte iki evin beş hedefini ve tek ortak hedefe iki yöndeki yürüyüşü sorgular. Gürültü çizgileri adres sınıfı sağlamadığı için bu ölçüm boş kalır. Pilot rota kalitesi geçici olarak 0,8, sentetik ölçümler 0,9 kabul edilir. Saha doğrulaması bekleyen rotalarla kesin karar vermeyin. İsteğe bağlı data/stage/dates.json dosyası rail, bus, pharmacy, grocery ve park için ISO tarihleri içerir. Eksik tarihler bilinmiyor olarak gösterilir.
+
+[Kalite ve kullanıcı testi](docs/pilot-qa.md) · [API](http://127.0.0.1:8000/docs) · [Eski örnek](http://localhost:3000/demo.html)
 
 ## Local setup
 
@@ -31,7 +46,7 @@ npm run build
 npm run check
 ```
 
-Use Node 24. The [OpenAPI contract](docs/BYM-OpenAPI.yaml) describes planned endpoints. Only GET /health is implemented. The API does not yet consume PostGIS. Do not use demo scores for housing decisions.
+Use Node 24. The [OpenAPI contract](docs/BYM-OpenAPI.yaml) describes planned endpoints. See /docs for the implemented endpoints. Do not use demo scores for housing decisions.
 
 ## Project guide
 

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Burada Yaşanır mı? · İki evi karşılaştır</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ee;color:#163a34;font:16px/1.5 system-ui,sans-serif}
+main,header{max-width:1100px;margin:auto;padding:18px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #ccd5ce}header b{font-size:20px;letter-spacing:-.7px}h1{font-size:clamp(30px,5vw,52px);line-height:1.08;letter-spacing:-.045em;margin:14px 0}h2,h3,p{margin:8px 0}h2{font-size:21px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.card,details{border:1px solid #dae0d8;border-radius:17px;background:white;padding:18px;margin:8px 0;min-width:0}
+input,select,button{font:inherit;min-width:0;max-width:100%;padding:9px;border:1px solid #95aaa1;border-radius:9px;color:inherit;background:white}input,select{width:100%}
+button,summary{cursor:pointer;font-weight:650}button:hover{background:#e4f4ea}button.primary,.verdict{background:#10483e;color:white;padding:14px 20px;border:0;border-radius:13px}button.primary:hover{background:#226559}
+:focus-visible{outline:3px solid #d45b19;outline-offset:2px}label,small,.note{display:block;font-size:14px;color:#405b55}label{margin:6px 0}
+.tag{background:#fae5b6;padding:5px 10px;border-radius:9px;font-size:14px;font-weight:650}.score{font-weight:720;font-size:clamp(21px,4vw,36px);letter-spacing:-1px}
+.line{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:6px;align-items:center;margin:5px 0}
+[hidden]{display:none!important}summary{overflow-wrap:anywhere}.measure{padding:10px 0;border:0;border-top:1px solid #e5e9e5;border-radius:0;font-size:15px}meter{width:100%;height:18px;accent-color:#208771}
+#status{color:#8d3510;font-weight:600}footer{margin:28px 0;color:#425b55;font-size:14px}a{color:inherit}.verdict{margin-top:20px}button{margin:3px 0}
+@media(max-width:720px){.grid:not(.scores){grid-template-columns:1fr;gap:0}.scores{gap:6px}.scores .card{padding:10px;overflow-wrap:anywhere}main{padding:12px}.measure{font-size:14px}}
+</style>
+<header><b>⌂ Burada Yaşanır mı?</b><span class="tag" id="badge">Demo · Örnek veriler</span></header>
+<main>
+<h1>İki ev, bir günlük hayat</h1>
+<p id="intro">Örnek evleri seç, önceliklerini değiştir ve farkı gör. Tüm değerler kurgusal.</p>
+<p class="note">Girdilerin bu sunucuda işlenir. Harici harita veya analiz servisine gönderilmez. Yalnızca kaydettiğin konumlar bu tarayıcıda kalır.</p>
+<form id="app" autocomplete="off">
+<label>Veri kaynağı<select id="mode"><option value="demo">Demo · Üç örnek ev</option><option value="live">Yerel İstanbul kesiti · Kadıköy ve Üsküdar</option></select></label>
+<div class="grid" id="homes"></div>
+<details><summary id="savedTitle">Favoriler</summary><div id="saved"></div><button type="button" id="clear">Tümünü temizle</button></details>
+<details open><summary>Hane ve öncelikler</summary><div class="grid" id="members"></div><button type="button" id="toggle">İkinci kişiyi ekle</button></details>
+<details><summary>Ortak yürüyüş rutini</summary><p id="routine">Örnek hedef · A için 14 + 16, B için 8 + 10 dakika. C için rota eksik.</p>
+<div id="target" class="grid" hidden></div><label>Haftalık ziyaret sayısı<input id="visits" type="number" value="5" min="0" max="70" required></label></details>
+<button class="primary" type="submit">Evleri karşılaştır ↓</button>
+</form>
+<div id="status" role="status"></div>
+<section id="report" aria-live="polite"></section>
+<button id="retry" hidden>Yeniden dene</button>
+<footer>Kaynaklar · <a href="https://data.ibb.gov.tr/">İBB Açık Veri</a> ve © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap katkıcıları (ODbL)</a>. Kaynak bağlantılarını açarsan ilgili siteye gidersin. Gece dış ortam çizgileri daire içi ses düzeyini göstermez.</footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), form=$('app'), letters=['A','B'],
+names={rail:'Metro',bus:'Durak',grocery:'Market',pharmacy:'Eczane',park:'Park',noise:'Gece sesi'},
+keys=Object.keys(names), unit=k=>k==='noise'?'dB':'dk', live=()=>$('mode').value==='live',
+num=n=>Number(n).toLocaleString('tr-TR',{maximumFractionDigits:2}),
+money=n=>num(n/100)+' TL', safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),
+range=r=>r.coverage===0?'Ölçüm yok':num(r.low)+(r.high===r.low?'':' – '+num(r.high)),
+coords=i=>['lat','lon'].map((k,j)=>'<label>'+(j?'Boylam':'Enlem')+'<input id="'+k+i+'" required type="number" step="any" min="'+(j?29.01:40.98)+'" max="'+(j?29.04:41.041)+'"></label>').join(''),
+point=i=>({lat:+$('lat'+i).value,lon:+$('lon'+i).value});
+let count=1, seq=0, controller, timer, saves=[];
+try{saves=JSON.parse(localStorage.getItem('bym.v1')||'[]');if(!Array.isArray(saves))saves=[]}catch{}
+$('homes').innerHTML=letters.map((l,i)=>`<section class="card"><div class="row"><h2>${l} · ${i?'Aday':'Mevcut ev'}</h2><button type="button" id="save${i}">☆ Kaydet</button></div>
+<label id="example${i}">Örnek konum<select id="sample${i}"><option value="A">A · Metroya yakın</option><option value="B">B · Parka yakın</option><option value="C">C · Gürültü verisi eksik</option></select></label>
+<div id="place${i}" hidden><label>Adres ara<input id="q${i}" maxlength="240"></label><button type="button" id="search${i}">Listele</button><div id="list${i}" role="status"></div><div class="grid">${coords(i)}</div></div>
+<div class="grid">${['Kira','Aidat'].map((v,j)=>`<label>${v} (TL)<input type="number" id="cost${i}${j}" min="0" max="10000000000" step=".01" placeholder="İsteğe bağlı"></label>`).join('')}</div></section>`).join('');
+$('sample1').value='B';
+$('members').innerHTML=letters.map((l,i)=>`<div id="member${i}"><label>Takma ad<input id="nick${i}" maxlength="24" value="Kişi ${i+1}" required></label>
+<label>Profil<select id="profile${i}"><option value="general">Genel</option><option value="commuter">Ofis</option><option value="remote">Evden çalışma</option></select></label>
+<div class="line note"><span>Ölçüt</span><span>Önem</span><span>Üst sınır</span></div>
+${keys.map(k=>`<div class="line"><span>${names[k]}</span><select aria-label="${names[k]} önem" id="w${i}${k}">${[0,.5,1,2,3].map(n=>`<option value="${n}" ${n===1?'selected':''}>${num(n)} ×</option>`).join('')}</select><input aria-label="${names[k]} üst sınır ${unit(k)}" type="number" min="0" max="10000" step="any" placeholder="${unit(k)}" id="c${i}${k}"></div>`).join('')}<small>En fazla üç sınır. Önem sıfır olsa bile sınır uygulanır.</small></div>`).join('');
+$('target').innerHTML=coords(2);
+function visible(id,on){$(id).hidden=!on;$(id).querySelectorAll('input,select').forEach(el=>el.disabled=!on)}
+function mode(){
+ visible('target',live());$('routine').hidden=live();
+ $('badge').textContent=live()?'Pilot · Yerel veriler':'Demo · Örnek veriler';
+ $('intro').textContent=live()?'Listeden seç veya iki bina girişinin koordinatlarını gir. Noktaları kontrol ettikten sonra karşılaştır.':'Örnek evleri seç, önceliklerini değiştir ve farkı gör. Tüm değerler kurgusal.';
+ for(let i=0;i<2;i++){visible('place'+i,live());visible('example'+i,!live())}
+ $('visits').value=live()?0:5;constraints()
+}
+function constraints(){
+ for(let i=0;i<count;i++){
+  const els=keys.map(k=>$('c'+i+k)), n=els.filter(e=>e.value!=='').length;
+  els.forEach(e=>e.disabled=n>=3&&e.value==='')
+ }
+ visible('target',live()&&+$('visits').value>0)
+}
+function invalidate(){++seq;clearTimeout(timer);controller?.abort();$('report').replaceChildren();$('status').textContent='';$('retry').hidden=true}
+function changed(){invalidate();constraints();if(form.checkValidity()&&!live())timer=setTimeout(run,350);else if(live())notify('Değişiklikleri uygulamak için evleri karşılaştır.')}
+$('mode').onchange=()=>{invalidate();mode();if(!live())run()};
+$('toggle').onclick=()=>{count=3-count;visible('member1',count===2);$('toggle').textContent=count===2?'İkinci kişiyi sil':'İkinci kişiyi ekle';
+ if(count===1)$('member1').querySelectorAll('input,select').forEach(e=>{if(e.tagName==='SELECT')e.value=e.id.startsWith('w')?'1':'general';else e.value=e.defaultValue});
+ changed()};
+form.oninput=changed;
+function setPoint(i,p){$('lat'+i).value=p.lat;$('lon'+i).value=p.lon;$('list'+i).replaceChildren();changed()}
+for(let i=0;i<2;i++){
+ $('search'+i).onclick=async()=>{
+  invalidate();const token=seq,list=$('list'+i);list.textContent='Aranıyor…';
+  try{const r=await post('/v1/search',{query:$('q'+i).value},AbortSignal.timeout(10000));if(token!==seq)return;
+   list.textContent=r.length?'':'Sonuç yok. Koordinat girin.';
+   r.forEach(x=>button(list,x.label,()=>{setPoint(i,x.point);$('q'+i).value=x.label}))
+  }catch{if(token===seq)list.textContent='Adres dizini kullanılamıyor. Koordinat girin.'}
+ };
+ $('q'+i).addEventListener('input',()=>{$('lat'+i).value=$('lon'+i).value='';$('list'+i).replaceChildren()});
+ $('save'+i).onclick=()=>{
+  if(live()&&(!form.querySelector('#lat'+i).checkValidity()||!$('lon'+i).checkValidity()))return notify('Önce konumu seç.');
+  const home=locationData(i),key=JSON.stringify(home);
+  if(saves.some(x=>JSON.stringify(x.home)===key)){
+   if(!i){saves.forEach(x=>x.current=JSON.stringify(x.home)===key);persist()}
+   else notify('Bu konum zaten kayıtlı.');
+   return
+  }
+  if(saves.length>=3)return notify('Üç favori kayıtlı. Önce birini sil.');
+  if(!i)saves.forEach(x=>x.current=false);
+  saves.push({home,current:!i});persist()
+ }
+}
+function notify(msg){$('status').textContent=msg}
+function button(el,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;el.append(b)}
+function persist(){try{localStorage.setItem('bym.v1',JSON.stringify(saves));notify('Favoriler güncellendi.')}catch{notify('Cihazda kayıt izni yok.')}showSaved()}
+function showSaved(){
+ $('savedTitle').textContent='Favoriler · '+saves.length+'/3';$('saved').replaceChildren();
+ saves.forEach(({home,current},j)=>{
+  const el=document.createElement('div');el.className='row';el.textContent=(current?'Mevcut · ':'')+(home.sample?'Demo '+home.sample:home.point.lat+', '+home.point.lon);
+  letters.forEach((l,i)=>button(el,l+' yerine koy',()=>{
+   if(live()!==!!home.point){$('mode').value=home.point?'live':'demo';mode()}
+   $('cost'+i+'0').value=$('cost'+i+'1').value='';$('q'+i).value='';
+   if(home.point)setPoint(i,home.point);else{$('sample'+i).value=home.sample;changed()}
+  }));
+  button(el,'Sil',()=>{saves.splice(j,1);persist()});$('saved').append(el)
+ })
+}
+$('clear').onclick=()=>{saves=[];persist()};
+function locationData(i){return live()?{point:point(i)}:{sample:$('sample'+i).value}}
+function amount(id){return $(id).value===''?null:Math.round(+$(id).value*100)}
+async function post(url,data,signal){
+ const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal,cache:'no-store'});
+ if(!res.ok)throw Error(res.status===503?'Etkin kesit yok. Demo modunu seç veya yerel kesiti yayımla.':'Girdileri ve pilot sınırlarını kontrol et.');
+ return res.json()
+}
+async function run(){
+ invalidate();if(!form.reportValidity())return;
+ const homes=letters.map((_,i)=>({...locationData(i),rent:amount('cost'+i+'0'),dues:amount('cost'+i+'1')}));
+ if(JSON.stringify(locationData(0))===JSON.stringify(locationData(1)))return notify('İki farklı konum seç.');
+ const members=letters.slice(0,count).map((_,i)=>{
+  const factors={},caps={};keys.forEach(k=>{factors[k]=+$('w'+i+k).value;const v=$('c'+i+k).value;if(v!=='')caps[k]=+v});
+  return {profile:$('profile'+i).value,factors,caps}
+ });
+ if(members.some(m=>!Object.values(m.factors).some(Boolean)))return notify('Her kişi için en az bir önem katsayısı sıfırdan büyük olmalı.');
+ const token=seq;controller=new AbortController();const signal=controller.signal;
+ const timeout=setTimeout(()=>{if(token===seq)controller.abort()},10000);
+ notify('Hesaplanıyor…');
+ const visits=+$('visits').value;
+ try{
+  const data=await post('/v1/analyze',{homes,members,visits,target:live()&&visits?point(2):null},signal);
+  if(token!==seq)return;notify('');render(data)
+ }catch(e){if(token===seq){notify(signal.aborted?'Süre doldu.':e.message);$('retry').hidden=false}}
+ finally{clearTimeout(timeout)}
+}
+function render(d){
+ const c=d.costs,rule={pass:'Uygun',fail:'Sınır aşıldı',unknown:'Evi gezerken doğrula'};
+ let partial=false;
+ const cards=d.homes.map((r,i)=>{
+  const g=r.group,people=Object.values(g.people);
+  const detail=keys.map(k=>{
+   const v=r.values[k],route=r.routes[k],missing=v==null;
+   partial ||= missing;
+   const val=missing?'Ölçüm yok':(Array.isArray(v)?v.map(num).join('–'):num(v))+' '+unit(k);
+   const source=!live()?'Sentetik örnek · tarih yok':k==='noise'?'İBB · 2024':(k==='bus'||k==='park'?'İBB + OSM':'OSM')+' · '+(d.dates[k]||'tarih sağlanmadı');
+   const reason=missing?(k==='noise'?'Adres için doğrulanmış alan verisi yok.':k in r.routes?'Ulaşılabilir rota doğrulanamadı.':'Kaynak eksik veya süre doldu.'):live()?'Pilot rotası, saha kontrolü bekliyor.':'Örnek kalite varsayımı.';
+   return `<details class="measure"><summary>${names[k]} · ${val}</summary>${safe(route?.label||'')}<p>${safe(source)}</p><p>Kalite ${num(r.quality[k]||0)} · ${reason}</p>Genel katkı ${r.general.parts[k].map(num).join('–')}${people.map((p,j)=>'<br>'+safe($('nick'+j).value)+' katkısı '+p.parts[k].map(num).join('–')).join('')}</details>`
+  }).join('');
+  const rules=Object.entries(r.rules).map(([k,v])=>'<p>'+names[k]+' ≤ '+num(d.caps[k])+' '+unit(k)+' · '+rule[v]+'</p>').join('');
+  return `<article class="card"><h2>${letters[i]} · ${i?'Aday':'Mevcut'}</h2><small>${count===2?'Hane':'Kişisel'} puanı</small>
+  <div class="score">${people.some(p=>!p.coverage)?'Ölçüm yok':range(g)}</div>
+  <meter min="0" max="100" value="${g.confidence}" aria-label="Veri güveni"></meter>Güven %${num(g.confidence)}
+  <p>Genel · ${range(r.general)}</p>${people.map((p,j)=>'<p>'+safe($('nick'+j).value)+' · '+range(p)+'</p>').join('')}
+  ${rules}${r.trip?'<p>Gidiş / dönüş · '+r.trip.map(v=>v==null?'?':num(v)).join(' / ')+' dk</p>':''}${detail}</article>`
+ }).join('');
+ $('report').innerHTML=`<div class="verdict"><h2>${safe(d.decision)}</h2>${partial?'Eksik ölçümler puan aralığını genişletir. ':''}Kesit ${safe(d.snapshot)} · Model ${d.model}</div>
+ <div class="grid scores">${cards}</div><div class="card"><h2>Aylık fark · B − A</h2>
+ ${Object.entries(c.diffs).map(([k,v])=>(k==='rent'?'Kira':'Aidat')+' '+money(v)).join(' · ')}
+ <p>${c.total==null?'Toplam için iki evin de kira ve aidatını gir.':'Toplam fark '+money(c.total)}</p>
+ <p>${c.minutes==null?'Ortak yürüyüş süresi hesaplanmadı.':c.minutes===0?'Süreler eşit.':(c.minutes>0?'B':'A')+' ayda '+num(Math.abs(c.minutes))+' dk kazandırıyor.'}</p>
+ ${c.hourly==null?'':'Kazanılan saat başına '+money(c.hourly)}<small>Giderler puanı değiştirmez.</small></div>`;
+ $('retry').hidden=!partial
+}
+form.onsubmit=e=>{e.preventDefault();run().then(()=>$('report').scrollIntoView())};
+$('retry').onclick=run;visible('member1',false);mode();showSaved();run()
+</script></html>
