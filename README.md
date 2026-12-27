@@ -54,3 +54,32 @@ curl -f http://localhost:8000/pilot
 ```
 
 Check that the source data date matches pilot.yaml before importing. Visit http://localhost:3000/pilot after import completes. The map draws route lines without external basemap requests. Missing routes stay unknown. This local override uses the Compose DB owner and must not be exposed publicly.
+
+## Atomic pilot releases (Linux)
+
+Prepare data/stage with addresses.json, places.json, noise.json, rail.json and
+a graph/ built from the same frozen PBF as the address and place exports.
+Record the input at extraction time, before graph building. Keep the staging
+directory unchanged while publishing. Import the exact rail.json into PostGIS
+first and retain its version. Install API dependencies on the publisher.
+
+    sha256sum data/Istanbul.osm.pbf | cut -d' ' -f1 > data/stage/osm.sha256
+    python -m apps.api.releases publish data/releases data/stage
+    docker compose -f compose.yaml -f pilot.yaml -f releases.yaml up -d --build
+    python -m unittest apps.api.test_releases
+
+Record the printed ID for each release. To restore a retained release run
+`python -m apps.api.releases rollback data/releases ID`. Keep old directories
+immutable and readable by UID 10001. Use a single publisher on a local filesystem.
+The read-only parent mount exposes atomic active symlink changes to workers.
+Allow disk space for a full copy per release. Do not commit data or manifests.
+The publisher checks READY against the supplied extraction checksum, validates
+pilot samples, loads the graph and records file hashes. It trusts the operator
+to supply matching exports and import rail data. It does not query PostGIS.
+Rollback rechecks hashes and reloads the graph before activation.
+
+POST /v1/access/pair accepts a JSON array of two {lat, lon} objects and returns
+snapshot and ordered homes with graph and results. Both homes use the same
+resolved directory. Separate HTTP requests can see different releases.
+Without releases.yaml existing endpoints retain their original configuration
+and the pair endpoint returns 503.

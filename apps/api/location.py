@@ -1,3 +1,4 @@
+from apps.api.releases import current
 from functools import lru_cache
 from pathlib import Path
 import os
@@ -33,9 +34,13 @@ def search(rows: list, q: str) -> list:
     return results
 
 
-@lru_cache(maxsize=1)
 def dataset() -> dict:
-    path = Path(os.getenv("PILOT_DATA", "data")) / "addresses.json"
+    return cached(current() or Path(os.getenv("PILOT_DATA", "data")))
+
+
+@lru_cache(maxsize=2)
+def cached(folder: Path) -> dict:
+    path = folder / "addresses.json"
     if not path.exists():
         raise HTTPException(503, "Adres dizini hazırlanmadı")
     return json.loads(path.read_text())
@@ -82,15 +87,27 @@ def best(engine, origin, places):
 
 @router.post("/v1/access")
 def access(body: Origin, response: Response) -> dict:
+    return evaluate(body, response, current())
+
+
+@router.post("/v1/access/pair")
+def pair(body: tuple[Origin, Origin], response: Response) -> dict:
+    folder = current()
+    if folder is None:
+        raise HTTPException(503, "Sürümlü veri kesiti gerekiyor")
+    return dict(snapshot=folder.name, homes=[evaluate(home, response, folder) for home in body])
+
+
+def evaluate(body: Origin, response: Response, folder: Path | None) -> dict:
     from packages.geo.walk import actor
 
     if 41.003 < body.lat < 41.019:
         raise HTTPException(422, "Pilot dışında")
     response.headers["Cache-Control"] = "no-store"
-    path = Path(os.getenv("PILOT_DATA", "data")) / "places.json"
-    if not path.is_file() or not os.getenv("GRAPH"):
+    path = (folder or Path(os.getenv("PILOT_DATA", "data"))) / "places.json"
+    if not path.is_file() or (not folder and not os.getenv("GRAPH")):
         raise HTTPException(503, "Graf veya hedefler eksik")
-    engine, version = actor(os.environ["GRAPH"])
+    engine, version = actor(str(folder / "graph") if folder else os.environ["GRAPH"])
     return dict(
         graph=version,
         results={
@@ -102,7 +119,7 @@ def access(body: Origin, response: Response) -> dict:
 
 @router.get("/v1/night-contours")
 def contours() -> dict:
-    path = Path(os.getenv("PILOT_DATA", "data")) / "noise.json"
+    path = (current() or Path(os.getenv("PILOT_DATA", "data"))) / "noise.json"
     if not path.is_file():
         raise HTTPException(503, "Gürültü katmanı hazırlanmadı")
     features = json.loads(path.read_text())["features"]
