@@ -1,5 +1,8 @@
 name: Pilot CI
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -23,6 +26,7 @@ jobs:
       - run: python -m unittest apps.api.test_location apps.api.test_noise apps.api.test_releases apps.api.test_analysis
       - run: node apps/web/maps.test.cjs
       - run: docker compose config -q
+      - run: docker compose -f compose.yaml -f real.yaml config -q
       - run: docker compose up -d --build
       - name: Verify services and migration
         run: |
@@ -33,3 +37,20 @@ jobs:
       - run: python tests/benchmark.py
       - if: always()
         run: docker compose down -v
+  real-data:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'compose-istanbul'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      POSTGRES_PASSWORD: ephemeral-test-db
+      COMPOSE_FILE: compose.yaml:real.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build --wait api
+      - run: python tests/real.py
+      - run: docker compose run --rm --no-deps prepare
+      - run: |
+          python -m pip install playwright
+          python tests/live_browser.py
+      - if: always()
+        run: docker compose logs --tail=40 prepare && docker compose down -v

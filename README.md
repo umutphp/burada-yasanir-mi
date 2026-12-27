@@ -1,5 +1,36 @@
 # Burada Yaşanır mı?
 
+## Docker Compose ile gerçek İstanbul verisi
+
+Docker Compose v2 kullanın. Depo kökünde ilk çalıştırmada .env yoksa oluşturun. Mevcut veritabanınızın parolasını koruyun.
+
+```sh
+test -f .env || printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
+docker compose -f compose.yaml -f real.yaml up -d --build
+```
+
+İkinci terminalde hazırlığı izlemek için `docker compose -f compose.yaml -f real.yaml logs -f prepare` çalıştırın. İlk kurulum internet ve boş disk alanı gerektirir. Apple Silicon makinelerde Docker Desktop’ın amd64 emülasyonu kullanılır. İlk graf üretimi zaman alabilir. Hazırlık ve veritabanı geçişi servislerinin sıfır koduyla durması normaldir.
+
+[Uygulamayı açın](http://localhost:8000/). Veri kaynağı **Yerel İstanbul kesiti** olmalı. **Kadıköy’de iki noktayı yükle** düğmesiyle iki sokak noktası seçin, kontrol edip **Evleri karşılaştır** düğmesine basın. Örnek koordinatlar sabittir. Süreler yerel graf üzerinden hesaplanır. Adres listesinden veya koordinatla kendi noktalarınızı da seçebilirsiniz. İsterseniz `python3 tests/real.py` ile kesiti ve metro rotalarını doğrulayın.
+
+Varsayılan `IBB_MODE=auto` önce İBB ve OpenStreetMap kaynaklarını birlikte dener. İBB indirilemezse uygulama **Yalnız OpenStreetMap** etiketiyle gerçek veriyi kullanır. Bu durumda durak ve park adayları da OSM’den gelir. İBB istasyon sorgusu ve gece katmanı kullanılamaz. OSM de indirilemezse kurulum durur. Hiçbir durumda otomatik olarak sentetik ölçümlere geçilmez.
+
+İBB ile birlikte çalışıldığında raylı sistem verisi PostGIS’e aktarılır. İETT durakları ve yeşil alanlar OSM girişleri, market, eczane ve yaya ağı ile birlikte kullanılır. OSM kaynağı BBBike İstanbul kesitidir. Gece çizgileri alan sınıfı sağlamaz. Adres bazında gürültü bilinmiyor kalır. Arama Kadıköy ve Üsküdar’da iki küçük pilot alanı, metro hesabı Kadıköy M4 girişlerini kapsar. Kaynakların güncel ve hatasız olduğu varsayılmamalıdır. İndirme zamanı veri tarihi olarak kullanılmaz.
+
+İlk açılışta `prepare` kaynakları indirir, grafı üretir, kısa bir rotayı ve dosya bütünlüğünü sınar. Hata olursa günlükteki kaynağı kontrol edin ve aynı komutu tekrarlayın. Yeniden başlatmada isimli Docker birimindeki etkin sürüm kullanılır. Zorunlu yenileme için servisler açıkken aşağıdaki komutu çalıştırın. Başarısız bir yenileme etkin sürümü değiştirmez. Her başarılı güncelleme eski kesiti de saklar.
+
+```sh
+docker compose -f compose.yaml -f real.yaml run --rm prepare --refresh
+```
+
+Yalnız OSM ile başlamışsanız İBB erişimi sağlandığında aşağıdaki komutla birleşik kesite geçin. İşlem başarıyla tamamlanınca tarayıcıyı yenileyin. İBB kaynakları zorunluysa ilk kurulumdan önce .env içine `IBB_MODE=required` ekleyin. İBB indirmeyi atlamak için yeni kurulumda `IBB_MODE=off` seçilebilir. Önceden yayımlanmış birleşik kesit otomatik olarak yalnız OSM moduna düşürülmez.
+
+```sh
+docker compose -f compose.yaml -f real.yaml run --rm -e IBB_MODE=required prepare --refresh
+```
+
+Durdurmak için `docker compose -f compose.yaml -f real.yaml down` kullanın. `-v` seçeneği veritabanı ve hazırlanmış kesitleri de siler. Aşağıdaki Python ve elle yükleme yolları gerçek Compose kurulumu için gerekli değildir.
+
 ## Yerelde hızlı deneme
 
 Python 3.12 ile depo kökünde çalıştırın. Örnek mod PostGIS, Docker veya İstanbul verisi gerektirmez.

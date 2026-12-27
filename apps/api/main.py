@@ -37,6 +37,8 @@ def pilot() -> dict:
     from packages.geo.walk import actor, walk
 
     folder = current()
+    if folder and (folder / "osm-only").exists():
+        raise HTTPException(503, "İBB istasyon verisi yok")
     checksum = json.loads((folder / "manifest.json").read_text())["sha256"]["rail.json"] if folder else None
     if not folder and not os.getenv("GRAPH"):
         raise HTTPException(503, "Graf hazır değil")

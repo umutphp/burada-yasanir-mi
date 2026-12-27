@@ -7,7 +7,7 @@ from time import monotonic
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field, model_validator
 
 from apps.api.location import Origin, best
@@ -178,10 +178,16 @@ async def analyze(data: RequestData) -> dict:
         reports.append(item)
         trips.append(trip)
     a, b = [r["group"] for r in reports]
-    return dict(dates=dates, snapshot=folder.name if folder else "demo-v1", model="0.1", homes=reports,
+    return dict(osm_only=bool(folder and (folder / "osm-only").exists()), dates=dates, snapshot=folder.name if folder else "demo-v1", model="0.1", homes=reports,
                 caps=caps, costs=expenses(data, trips), decision=decision(a, b))
 
 
 @router.get("/", include_in_schema=False)
 def compare():
-    return FileResponse(Path(__file__).with_name("compare.html"))
+    page = Path(__file__).with_name("compare.html").read_text()
+    folder = current()
+    if folder:
+        if (folder / "osm-only").exists():
+            page = page.replace("Yerel İstanbul kesiti · Kadıköy ve Üsküdar", "Yerel İstanbul kesiti · Yalnız OpenStreetMap")
+        page = page.replace('value="live"', 'value="live" selected', 1)
+    return HTMLResponse(page)

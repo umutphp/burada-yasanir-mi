@@ -1,0 +1,39 @@
+services:
+  db:
+    platform: linux/amd64
+  prepare:
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: apps/ingestion/Dockerfile
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      IBB_MODE: ${IBB_MODE:-auto}
+      PGHOST: db
+      PGUSER: postgres
+      PGDATABASE: bym
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - istanbul:/data
+    restart: "no"
+  api:
+    platform: linux/amd64
+    depends_on:
+      prepare:
+        condition: service_completed_successfully
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGDATABASE: bym
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      PILOT_RELEASES: /data/releases
+    volumes:
+      - istanbul:/data:ro
+  web:
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  istanbul:
