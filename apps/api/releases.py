@@ -61,6 +61,14 @@ def inspect_bundle(folder):
     for line in lines:
         for coords in line:
             point(*coords[:2])
+    if (folder / "dates.json").is_file():
+        from datetime import date
+        dates = json.loads((folder / "dates.json").read_text())
+        for key, value in dates.items():
+            if key not in places:
+                raise ValueError("Bilinmeyen kaynak")
+            date.fromisoformat(value)
+        files.append(folder / "dates.json")
     return dict(graph=version, counts={k: len(v) for k, v in places.items()},
                 sha256={str(p.relative_to(folder)): digest(p)
                         for p in [*files, graph / "config.json", *tiles]})
@@ -84,6 +92,8 @@ def publish(root, source):
         folder.mkdir()
         for name in ("addresses.json", "places.json", "noise.json", "rail.json", "osm.sha256"):
             shutil.copyfile(source / name, folder / name)
+        if (source / "dates.json").is_file():
+            shutil.copyfile(source / "dates.json", folder / "dates.json")
         shutil.copytree(source / "graph", folder / "graph")
         manifest = inspect_bundle(folder)
         check_graph(folder)

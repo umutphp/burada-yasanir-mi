@@ -9,3 +9,6 @@
 !packages/geo/
 !packages/geo/walk.py
 !apps/api/location.py
+!apps/api/releases.py
+!apps/api/analysis.py
+!apps/api/compare.html

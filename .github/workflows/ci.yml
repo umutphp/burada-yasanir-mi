@@ -13,14 +13,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r apps/api/requirements.txt ruff mypy
+      - run: pip install -r apps/api/requirements.txt ruff mypy httpx playwright
       - run: ruff check apps/api packages/scoring
-      - run: mypy apps/api/main.py packages/scoring --ignore-missing-imports
+      - run: mypy apps/api/main.py packages/scoring --ignore-missing-imports --explicit-package-bases
       - run: python -m unittest discover -s packages/scoring -v
       - run: python -m unittest discover -s apps/ingestion
       - run: python -m unittest discover -s packages/geo
       - run: python -m unittest apps.api.test_pilot
-      - run: python -m unittest apps.api.test_location apps.api.test_noise apps.api.test_releases
+      - run: python -m unittest apps.api.test_location apps.api.test_noise apps.api.test_releases apps.api.test_analysis
       - run: node apps/web/maps.test.cjs
       - run: docker compose config -q
       - run: docker compose up -d --build
@@ -29,5 +29,7 @@ jobs:
           curl --retry 30 --retry-delay 2 --retry-all-errors -fsS http://localhost:8000/health
           curl --retry 30 --retry-delay 2 --retry-all-errors -fsS http://localhost:3000/demo.html -o /dev/null
           docker compose exec -T db psql -U postgres -d bym -c "SELECT PostGIS_Version(), count(*) FROM ingestion.source_versions"
+      - run: python tests/browser.py
+      - run: python tests/benchmark.py
       - if: always()
         run: docker compose down -v
