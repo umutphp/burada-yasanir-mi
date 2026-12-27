@@ -1,6 +1,8 @@
+from apps.api.location import router
 from fastapi import FastAPI
 
 app = FastAPI(title="Burada Yaşanır mı?")
+app.include_router(router)
 
 
 @app.get("/health")

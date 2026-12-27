@@ -1,0 +1,51 @@
+<!doctype html><html lang="tr"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Ev seç · Burada Yaşanır mı?</title>
+<style>
+body{margin:24px auto;padding:0 15px;max-width:760px;font:16px/1.5 system-ui;color:#164b40;background:#f6f6f0}
+button,input{padding:10px;border:1px solid #809d91;border-radius:9px;background:white;color:inherit;font:inherit;max-width:95%;margin:3px}button{cursor:pointer}input{width:42%}canvas{width:100%;height:340px;background:#e5ede8;cursor:crosshair;border-radius:16px}#ok{background:#164b40;color:white}button:disabled{opacity:.5}a{color:inherit}
+</style>
+<a href="/">← Ana sayfa</a><h1>Ev girişini seç</h1>
+<p>Kadıköy ve Üsküdar örnek alanları · Adres ve sokak sonuçları yaklaşıktır. İşareti haritada veya koordinatlarla düzelt.</p>
+<form id="form"><input id="q" aria-label="Adres" placeholder="Sokak veya adres" maxlength="240" required><button>Ara</button></form>
+<div id="list"></div>
+<canvas width="900" height="500" id="map" aria-label="Sokak krokisi"></canvas>
+<div><button id="plus">Yaklaş +</button><button id="minus">Uzaklaş −</button> <small>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></small></div>
+<input type="number" step="any" id="lat" aria-label="Enlem" value="40.99"><input type="number" step="any" id="lon" aria-label="Boylam" value="29.025">
+<p aria-live="polite" id="msg"></p><button id="ok">Girişi onayla</button><div id="report"></div>
+<script>
+const el=id=>document.getElementById(id),map=el('map'),ctx=map.getContext('2d')
+let streets=[],zoom=36000,seq=0
+function point(){return {lat:el('lat').valueAsNumber,lon:el('lon').valueAsNumber}}
+function xy([x,y]){let p=point();return [450+(x-p.lon)*zoom,250-(y-p.lat)*zoom*1.32]}
+function line(coords,color,width){ctx.beginPath();for(let c of coords){let [x,y]=xy(c);ctx.lineTo(x,y)}ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
+function draw(){
+ctx.clearRect(0,0,900,500)
+streets.forEach(s=>line(s,'#fff',5))
+window.overlay?.()
+ctx.beginPath();ctx.arc(450,250,10,0,7);ctx.fillStyle='#ab4124';ctx.fill()
+}
+function update(){
+seq++;el('report').replaceChildren();let {lat:y,lon:x}=point()
+let valid=x>=29.01&&x<=29.04&&((y>=40.98&&y<=41.003)||(y>=41.019&&y<=41.041))
+el('ok').disabled=!valid;el('msg').textContent=valid?'Giriş noktasını kontrol et.':'Pilot alanı dışında veya koordinat eksik.'
+window.resetLayers?.();draw()
+}
+function select(p){for(let k of ['lat','lon'])el(k).value=p[k].toFixed(7);update()}
+for(let k of ['lat','lon'])el(k).oninput=update
+map.onclick=e=>{let p=point();select({lat:p.lat-(e.offsetY/map.clientHeight*500-250)/(zoom*1.32),lon:p.lon+(e.offsetX/map.clientWidth*900-450)/zoom})}
+el('plus').onclick=()=>{zoom=Math.min(zoom*2,576000);draw()}
+el('minus').onclick=()=>{zoom=Math.max(zoom/2,18000);draw()}
+el('form').onsubmit=async e=>{
+e.preventDefault();const query=el('q').value.trim(),ticket=++seq;el('list').replaceChildren()
+if(window.linkInput?.(query))return
+try{
+const r=await fetch('/v1/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query})})
+if(!r.ok)throw Error()
+let results=await r.json();if(ticket!==seq)return
+if(!results.length)el('list').textContent='Sonuç yok. Elle seçebilirsin.'
+for(let a of results){let b=document.createElement('button');b.textContent=a.label;b.onclick=()=>select(a.point);el('list').append(b)}
+}catch{if(ticket===seq)el('list').textContent='Arama yapılamadı. Elle seçebilirsin.'}}
+el('ok').onclick=()=>{el('msg').textContent='Giriş onaylandı.';window.analyze?.(point(),++seq)}
+update()
+fetch('/v1/streets').then(r=>r.json()).then(s=>{streets=s;draw()}).catch(()=>el('list').textContent='Kroki yüklenemedi.')
+</script></html>
