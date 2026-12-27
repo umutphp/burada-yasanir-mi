@@ -6,7 +6,7 @@ button,input{padding:10px;border:1px solid #809d91;border-radius:9px;background:
 </style>
 <a href="/">← Ana sayfa</a><h1>Ev girişini seç</h1>
 <p>Kadıköy ve Üsküdar örnek alanları · Adres ve sokak sonuçları yaklaşıktır. İşareti haritada veya koordinatlarla düzelt.</p>
-<form id="form"><input id="q" aria-label="Adres" placeholder="Sokak veya adres" maxlength="240" required><button>Ara</button></form>
+<form id="form"><input id="q" aria-label="Adres" placeholder="Adres veya Google Maps URL" maxlength="240" required><button>Ara</button></form>
 <div id="list"></div>
 <canvas width="900" height="500" id="map" aria-label="Sokak krokisi"></canvas>
 <div><button id="plus">Yaklaş +</button><button id="minus">Uzaklaş −</button> <small>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></small></div>
@@ -48,4 +48,4 @@ for(let a of results){let b=document.createElement('button');b.textContent=a.lab
 el('ok').onclick=()=>{el('msg').textContent='Giriş onaylandı.';window.analyze?.(point(),++seq)}
 update()
 fetch('/v1/streets').then(r=>r.json()).then(s=>{streets=s;draw()}).catch(()=>el('list').textContent='Kroki yüklenemedi.')
-</script></html>
+</script><script src="/maps.js"></script></html>
