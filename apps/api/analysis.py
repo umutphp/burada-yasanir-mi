@@ -164,7 +164,10 @@ async def analyze(data: RequestData) -> dict:
     values: dict
     for h, row in zip(data.homes, rows):
         if h.sample:
-            values = dict(HOMES[h.sample])
+            sample = HOMES[h.sample]
+            if not isinstance(sample, dict):
+                raise HTTPException(503, "Örnek ölçümler yüklenemedi")
+            values = sample.copy()
             trip = DEMO_TRIPS[h.sample]
         else:
             values = {k: (row.get(k) or {}).get("minutes") for k in METRICS}

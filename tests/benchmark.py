@@ -22,7 +22,7 @@ def measure(page, points):
         page.click("button.primary")
         page.wait_for_function("document.querySelector('.verdict') || !document.querySelector('#retry').hidden", timeout=15000)
         elapsed.append(perf_counter() - start)
-        if not page.locator(".verdict").count():
+        if not page.locator(".verdict").count() or page.locator(".measure summary", has_text="Ölçüm yok").count() == 12:
             errors += 1
             elapsed[-1] = 99
         else:
