@@ -60,3 +60,20 @@ class Releases(TestCase):
         (self.root / self.first / "graph/tiles/sample.gph").write_bytes(b"changed")
         with self.assertRaises(ValueError):
             r.rollback(self.root, self.first)
+
+    def test_osm_only_snapshot_never_invents_ibb_data(self):
+        for name in ("rail.json", "noise.json"):
+            (self.src / name).unlink()
+        with self.assertRaises(FileNotFoundError):
+            r.publish(self.root, self.src)
+        flag = self.src / "osm-only"
+        flag.write_text("b" * 64)
+        with self.assertRaises(ValueError):
+            r.publish(self.root, self.src)
+        flag.write_text("a" * 64)
+        snapshot = r.publish(self.root, self.src)
+        self.assertEqual(r.current().name, snapshot)
+        self.assertFalse((r.current() / "rail.json").exists())
+        self.assertFalse((r.current() / "noise.json").exists())
+        r.rollback(self.root, self.first)
+        self.assertTrue((r.current() / "rail.json").is_file())

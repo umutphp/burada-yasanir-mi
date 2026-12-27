@@ -48,5 +48,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker compose up -d --build --wait api
       - run: python tests/real.py
+      - run: docker compose run --rm --no-deps prepare
+      - run: |
+          python -m pip install playwright
+          python tests/live_browser.py
       - if: always()
         run: docker compose logs --tail=40 prepare && docker compose down -v

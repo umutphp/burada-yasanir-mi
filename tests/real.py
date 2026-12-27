@@ -16,3 +16,4 @@ for home in data["homes"]:
     assert home["values"]["rail"] is not None
     print("Available categories", [k for k, v in home["values"].items() if v is not None])
 print("Real release", data["snapshot"])
+print("Data source", "OSM" if data["osm_only"] else "IBB + OSM")
