@@ -1,0 +1,6 @@
+services:
+  api:
+    environment:
+      PILOT_RELEASES: /releases
+    volumes:
+      - ./data/releases:/releases:ro

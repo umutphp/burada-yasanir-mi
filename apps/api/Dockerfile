@@ -3,6 +3,7 @@ WORKDIR /srv
 COPY apps/api/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY apps/api/main.py .
+COPY apps/api/releases.py apps/api/releases.py
 COPY apps/api/location.py apps/api/location.py
 COPY packages/geo/walk.py packages/geo/walk.py
 ENV PYTHONPATH=/srv
