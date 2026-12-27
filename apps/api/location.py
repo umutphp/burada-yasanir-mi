@@ -50,3 +50,51 @@ def find(body: Query, response: Response) -> list:
 @router.get("/v1/streets")
 def streets() -> list:
     return dataset()["streets"]
+
+
+class Origin(BaseModel):
+    lat: float = Field(ge=40.98, le=41.041)
+    lon: float = Field(ge=29.01, le=29.04)
+
+
+def best(engine, origin, places):
+    from packages.geo.walk import matrix, walk
+
+    def dist(p):
+        return ((p["lon"] - origin["lon"]) * 84000) ** 2 + (
+            (p["lat"] - origin["lat"]) * 111000
+        ) ** 2
+
+    candidates = sorted([p for p in places if dist(p) <= 2000**2], key=dist)[:10]
+    if not candidates:
+        return None
+    targets = [dict(lat=p["lat"], lon=p["lon"]) for p in candidates]
+    try:
+        estimates = matrix(engine, [origin], targets)[0]
+    except RuntimeError:
+        return None
+    for _, i in sorted((v["minutes"], i) for i, v in enumerate(estimates) if v):
+        result = walk(engine, origin, targets[i])
+        if result:
+            return dict(label=candidates[i]["label"], **result)
+    return None
+
+
+@router.post("/v1/access")
+def access(body: Origin, response: Response) -> dict:
+    from packages.geo.walk import actor
+
+    if 41.003 < body.lat < 41.019:
+        raise HTTPException(422, "Pilot dışında")
+    response.headers["Cache-Control"] = "no-store"
+    path = Path(os.getenv("PILOT_DATA", "data")) / "places.json"
+    if not path.is_file() or not os.getenv("GRAPH"):
+        raise HTTPException(503, "Graf veya hedefler eksik")
+    engine, version = actor(os.environ["GRAPH"])
+    return dict(
+        graph=version,
+        results={
+            k: best(engine, body.model_dump(), v)
+            for k, v in json.loads(path.read_text()).items()
+        },
+    )

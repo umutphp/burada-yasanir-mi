@@ -10,3 +10,24 @@ class SearchTest(TestCase):
         self.assertEqual(
             len(search([(str(i) + " yol", 29.02, 40.99) for i in range(9)], "yol")), 6
         )
+
+
+class RoutingTest(TestCase):
+    def test_barrier(self):
+        from unittest.mock import patch
+        from apps.api.location import best
+
+        places = [
+            dict(lat=40.99, lon=29.021, label="near"),
+            dict(lat=40.99, lon=29.022, label="fast"),
+        ]
+        with (
+            patch(
+                "packages.geo.walk.matrix",
+                return_value=[[dict(minutes=8), dict(minutes=4)]],
+            ),
+            patch("packages.geo.walk.walk", return_value=dict(minutes=4)),
+        ):
+            self.assertEqual(
+                best(None, dict(lat=40.99, lon=29.02), places)["label"], "fast"
+            )

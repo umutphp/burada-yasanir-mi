@@ -48,4 +48,4 @@ for(let a of results){let b=document.createElement('button');b.textContent=a.lab
 el('ok').onclick=()=>{el('msg').textContent='Giriş onaylandı.';window.analyze?.(point(),++seq)}
 update()
 fetch('/v1/streets').then(r=>r.json()).then(s=>{streets=s;draw()}).catch(()=>el('list').textContent='Kroki yüklenemedi.')
-</script><script src="/maps.js"></script></html>
+</script><script src="/maps.js"></script><script src="/access.js"></script><p>Kaynaklar · <a href="https://data.ibb.gov.tr/license">İBB Açık Veri</a> ve OSM. Kapsam sınırlıdır. Kapılar sahada doğrulanmadı.</p></html>

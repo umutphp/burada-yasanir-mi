@@ -10,6 +10,7 @@ services:
     volumes:
       - ./data/istanbul-v1:/graph:ro
       - ./data/addresses.json:/samples/addresses.json:ro
+      - ./data/places.json:/samples/places.json:ro
   web:
     environment:
       API_ORIGIN: http://api:8000
