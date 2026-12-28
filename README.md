@@ -9,7 +9,9 @@ test -f .env || printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > .env
 docker compose -f compose.yaml -f real.yaml up -d --build
 ```
 
-İkinci terminalde hazırlığı izlemek için `docker compose -f compose.yaml -f real.yaml logs -f prepare` çalıştırın. İlk kurulum internet ve boş disk alanı gerektirir. Apple Silicon makinelerde Docker Desktop’ın amd64 emülasyonu kullanılır. İlk graf üretimi zaman alabilir. Hazırlık ve veritabanı geçişi servislerinin sıfır koduyla durması normaldir.
+İkinci terminalde hazırlığı izlemek için `docker compose -f compose.yaml -f real.yaml logs -f prepare` çalıştırın. İlk kurulum internet ve boş disk alanı gerektirir. Hazırlık ve API servisleri makinenin kendi mimarisinde çalışır; Apple Silicon için ARM64 Valhalla paketi kullanılır. Yalnız PostGIS servisi amd64 emülasyonu kullanır. İlk graf üretimi zaman alabilir. Hazırlık ve veritabanı geçişi servislerinin sıfır koduyla durması normaldir.
+
+Apple Silicon üzerinde eski amd64 hazırlık imajı `valhalla_build_tiles` aşamasında `SIGSEGV` ile duruyorsa yukarıdaki `up -d --build` komutuyla yerel mimaride yeniden oluşturun. Veritabanını veya veri birimlerini silmek gerekmez.
 
 [Uygulamayı açın](http://localhost:8000/). Veri kaynağı **Yerel İstanbul kesiti** olmalı. **Kadıköy’de iki noktayı yükle** düğmesiyle iki sokak noktası seçin, kontrol edip **Evleri karşılaştır** düğmesine basın. Örnek koordinatlar sabittir. Süreler yerel graf üzerinden hesaplanır. Adres listesinden veya koordinatla kendi noktalarınızı da seçebilirsiniz. İsterseniz `python3 tests/real.py` ile kesiti ve metro rotalarını doğrulayın.
 

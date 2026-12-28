@@ -1,9 +1,41 @@
 from pathlib import Path
+from shutil import which
+from subprocess import run
 from tempfile import TemporaryDirectory
-from unittest import TestCase
+from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
 from apps.ingestion import prepare
+
+
+class GraphBuildTest(TestCase):
+    @skipUnless(all(which(tool) for tool in (
+        "osmium", "valhalla_build_config", "valhalla_build_tiles"
+    )), "Graf üretim araçları kurulu değil")
+    def test_native_builder_and_pedestrian_route(self):
+        from packages.geo.walk import actor, walk
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "synthetic.osm"
+            source.write_text('''<osm version="0.6">
+<node id="1" lat="1" lon="1" version="1"/>
+<node id="2" lat="1" lon="1.001" version="1"/>
+<way id="1" version="1"><nd ref="1"/><nd ref="2"/>
+<tag k="highway" v="footway"/></way></osm>''')
+            pbf = root / "synthetic.osm.pbf"
+            run(["osmium", "cat", str(source), "-o", str(pbf)], check=True,
+                capture_output=True)
+            script = Path(__file__).resolve().parents[2] / "infra/valhalla/build.sh"
+            graph = root / "graph"
+            run(["sh", str(script), str(pbf), str(graph)], check=True,
+                capture_output=True)
+            engine, checksum = actor(str(graph))
+            self.assertEqual(checksum, prepare.releases.digest(pbf))
+            route = walk(engine, dict(lat=1, lon=1.0001), dict(lat=1, lon=1.0009))
+            self.assertIsNotNone(route)
+            self.assertGreater(route["minutes"], 0)
+            self.assertGreater(route["meters"], 0)
 
 
 class PrepareTest(TestCase):

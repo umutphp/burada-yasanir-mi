@@ -66,6 +66,17 @@ docker compose -f compose.yaml -f real.yaml run --rm -e IBB_MODE=required prepar
 
 [#37 CI kaydı](https://github.com/umutphp/burada-yasanir-mi/actions/runs/52181606367) Docker Compose, Chrome, aynı kesitin tekrar kullanımı ve iki Kadıköy noktası için beşer kategoride OSM rotasını doğruladı. İBB bağlantısı zaman aşımına uğradı. Birleşik kurulumun gerçek kaynaklarla doğrulanması bekliyor.
 
+28 Aralık 2026 yerel Apple Silicon kontrolünde hazırlık ve API için zorunlu
+amd64 ayarı kaldırılarak ARM64 imajları oluşturuldu. `prepare` ve `migrate`
+çıkış kodları 0; API, web ve veritabanı sağlıklı. `python3 tests/real.py`
+İBB + OSM kesitinde iki konumun beşer hedef kategorisini doğruladı.
+Konteynerde ingestion testleri (sentetik graf üretimi dahil 5 test), geo
+testleri (2 test) ve Compose yapılandırma kontrolü geçti. Yerelde graf
+araçları olmadığı için atlanan entegrasyon testi, ARM64 konteynerde çalıştırıldı;
+yerelde Valhalla paketi olmadığı için çalışmayan geo testleri de konteynerde geçti.
+UI değişmediğinden tarayıcı ve web derleme kontrolleri bu düzeltmede çalıştırılmadı.
+Bu yerel kontrol saha rota kabulünün veya CI doğrulamasının yerine geçmez.
+
 - Metro adayları Kadıköy M4'ün dört girişine sınırlı. Park kapıları saha kontrolü bekliyor. Gece gürültüsü çizgileri adres bazlı sınıf sağlamıyor. Eksik değeri sessiz kabul etme.
 - [#26](https://github.com/umutphp/burada-yasanir-mi/issues/26) — Her ilçede iki giriş, toplam 20 rotanın elle kontrolü ve 100 gerçek karşılaştırmada en az 95 sonucun 5 saniye içinde görünmesi. Sentetik performans ölçümünü ayrı tut.
 - [#27](https://github.com/umutphp/burada-yasanir-mi/issues/27) — Saha kabulünden sonra 10 gönüllü kiracıyla açıklama ve yedi günlük tekrar kullanım testi. Hedef 7 doğru açıklama ve 3 gönüllü tekrar. [Test protokolü](docs/pilot-qa.md).

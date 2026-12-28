@@ -47,6 +47,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up -d --build --wait api
+      - name: Verify synthetic graph build and pedestrian routing
+        run: docker compose run --rm --no-deps --entrypoint python prepare -m unittest apps.ingestion.test_prepare -v
       - run: python tests/real.py
       - run: docker compose run --rm --no-deps prepare
       - run: |
